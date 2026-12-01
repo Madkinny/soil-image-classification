@@ -38,3 +38,16 @@ evaluate:
 benchmark:
   warmup: 5
   runs: 50
+
+torch:                    # PyTorch port (soilclf train-torch / evaluate-torch); uses the train: settings above
+  device: auto            # auto = cuda if available, else cpu
+  amp: false              # mixed-precision training (CUDA only)
+  finetune_blocks: 4      # last 4 MobileNetV2 feature blocks ~ Keras finetune_layers: 30
+
+torch_bench:              # soilclf bench-torch
+  tasks: [inference, train]
+  precisions: [fp32, amp_fp16]           # amp_fp16 runs on CUDA only
+  memory_formats: [contiguous, channels_last]
+  batch_sizes: [1, 8, 32, 64, 128, 256]
+  warmup: 10
+  iters: 50

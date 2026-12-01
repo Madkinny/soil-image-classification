@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "soilclf"
 version = "0.1.0"
-description = "Reproducible soil image classification: data audit, leakage-free splits, classical baseline, MobileNetV2 transfer learning, TFLite compression and benchmarking."
+description = "Reproducible soil image classification: data audit, leakage-free splits, classical baseline, MobileNetV2 transfer learning (Keras and PyTorch), TFLite compression and GPU benchmarking."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -24,6 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 train = ["tensorflow>=2.16,<2.22"]
+torch = ["torch>=2.3", "torchvision>=0.18"]
 app = ["streamlit>=1.40,<2"]
 dev = ["pytest>=7.4"]
 

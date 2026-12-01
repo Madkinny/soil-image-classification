@@ -79,7 +79,8 @@ def environment() -> dict:
     from importlib.metadata import PackageNotFoundError, version
 
     env = {"python": platform.python_version()}
-    for pkg in ("numpy", "scikit-learn", "scikit-image", "opencv-python-headless", "pillow", "tensorflow"):
+    for pkg in ("numpy", "scikit-learn", "scikit-image", "opencv-python-headless", "pillow",
+                "tensorflow", "torch", "torchvision"):
         try:
             env[pkg] = version(pkg)
         except PackageNotFoundError:
