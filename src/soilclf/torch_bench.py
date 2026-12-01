@@ -263,9 +263,12 @@ def markdown(info: dict, df: pd.DataFrame, cpu: dict, agree: dict) -> str:
                   "|---|---|---|---|---|---|---|---|---|"]
         for _, r in sp.sort_values(["task", "batch_size", "precision", "memory_format"]).iterrows():
             mem = f"{r['peak_memory_mb']:.0f}" if "peak_memory_mb" in r and pd.notna(r.get("peak_memory_mb")) else "-"
+            speed = f"{r['speedup_vs_fp32']:.2f}x" if pd.notna(r["speedup_vs_fp32"]) else "n/a (fp32 OOM)"
             lines.append(f"| {r['task']} | {r['precision']} | {r['memory_format']} | {int(r['batch_size'])} | "
                          f"{r['images_per_s']:.1f} | {r['ms_p50']:.2f} | {r['ms_p95']:.2f} | {mem} | "
-                         f"{r['speedup_vs_fp32']:.2f}x |")
+                         f"{speed} |")
+        lines += ["", "Peak MB is `torch.cuda.max_memory_allocated`, which includes cuDNN autotuning workspace. "
+                      "That is why fp32 training at batch size 1 shows about 1 GB."]
     oom = df[df["status"] == "oom"]
     if not oom.empty:
         lines += ["", "Out of memory: " + "; ".join(

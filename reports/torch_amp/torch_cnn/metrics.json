@@ -1,0 +1,165 @@
+{
+  "val": {
+    "n": 28,
+    "accuracy": 0.8571428571428571,
+    "balanced_accuracy": 0.8447293447293447,
+    "macro_f1": 0.8386123680241327,
+    "per_class": {
+      "Alluvial soil": {
+        "precision": 0.7142857142857143,
+        "recall": 0.8333333333333334,
+        "f1-score": 0.7692307692307693,
+        "support": 6.0
+      },
+      "Black Soil": {
+        "precision": 0.9230769230769231,
+        "recall": 0.9230769230769231,
+        "f1-score": 0.9230769230769231,
+        "support": 13.0
+      },
+      "Clay soil": {
+        "precision": 0.875,
+        "recall": 0.7777777777777778,
+        "f1-score": 0.8235294117647058,
+        "support": 9.0
+      },
+      "accuracy": 0.8571428571428571,
+      "macro avg": {
+        "precision": 0.8374542124542125,
+        "recall": 0.8447293447293447,
+        "f1-score": 0.8386123680241327,
+        "support": 28.0
+      },
+      "weighted avg": {
+        "precision": 0.8628826530612245,
+        "recall": 0.8571428571428571,
+        "f1-score": 0.8581124757595345,
+        "support": 28.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        5,
+        1,
+        0
+      ],
+      [
+        0,
+        12,
+        1
+      ],
+      [
+        2,
+        0,
+        7
+      ]
+    ],
+    "class_names": [
+      "Alluvial soil",
+      "Black Soil",
+      "Clay soil"
+    ],
+    "accuracy_ci95": [
+      0.7142857142857143,
+      0.9642857142857143
+    ],
+    "macro_f1_ci95": [
+      0.6568569470799073,
+      0.9642626262626264
+    ],
+    "share_below_confidence_threshold": 0.07142857142857142,
+    "confidence_threshold": 0.6
+  },
+  "test": {
+    "n": 27,
+    "accuracy": 0.8888888888888888,
+    "balanced_accuracy": 0.8829365079365079,
+    "macro_f1": 0.8771739130434782,
+    "per_class": {
+      "Alluvial soil": {
+        "precision": 0.75,
+        "recall": 0.8571428571428571,
+        "f1-score": 0.8,
+        "support": 7.0
+      },
+      "Black Soil": {
+        "precision": 1.0,
+        "recall": 0.9166666666666666,
+        "f1-score": 0.9565217391304348,
+        "support": 12.0
+      },
+      "Clay soil": {
+        "precision": 0.875,
+        "recall": 0.875,
+        "f1-score": 0.875,
+        "support": 8.0
+      },
+      "accuracy": 0.8888888888888888,
+      "macro avg": {
+        "precision": 0.875,
+        "recall": 0.8829365079365079,
+        "f1-score": 0.8771739130434782,
+        "support": 27.0
+      },
+      "weighted avg": {
+        "precision": 0.8981481481481481,
+        "recall": 0.8888888888888888,
+        "f1-score": 0.8917874396135267,
+        "support": 27.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        6,
+        0,
+        1
+      ],
+      [
+        1,
+        11,
+        0
+      ],
+      [
+        1,
+        0,
+        7
+      ]
+    ],
+    "class_names": [
+      "Alluvial soil",
+      "Black Soil",
+      "Clay soil"
+    ],
+    "accuracy_ci95": [
+      0.7407407407407407,
+      1.0
+    ],
+    "macro_f1_ci95": [
+      0.7067621920563097,
+      1.0
+    ],
+    "share_below_confidence_threshold": 0.07407407407407407,
+    "confidence_threshold": 0.6
+  },
+  "amp_inference": false,
+  "device_info": {
+    "device": "cuda:0",
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130",
+    "gpu": "Tesla T4",
+    "gpu_memory_gb": 14.56,
+    "cuda": "13.0",
+    "cudnn": 92800
+  },
+  "environment": {
+    "python": "3.13.16",
+    "numpy": "2.4.6",
+    "scikit-learn": "1.6.1",
+    "scikit-image": "0.25.2",
+    "opencv-python-headless": "5.0.0.93",
+    "pillow": "11.3.0",
+    "tensorflow": "2.21.0",
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130"
+  }
+}
