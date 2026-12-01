@@ -1,13 +1,16 @@
 CONFIG ?= configs/default.yaml
 SOILCLF = soilclf --config $(CONFIG)
 
-.PHONY: install install-train audit baseline train evaluate export all test app clean
+.PHONY: install install-train install-torch audit baseline train evaluate export all train-torch evaluate-torch bench-torch torch-all test app clean
 
 install:          ## core + dev deps (no TensorFlow)
 	pip install -e ".[dev]"
 
 install-train:    ## everything, including TensorFlow and Streamlit
 	pip install -e ".[train,app,dev]"
+
+install-torch:    ## core + PyTorch (no TensorFlow)
+	pip install -e ".[torch,dev]"
 
 audit:            ## de-duplicate, flag label conflicts, write leakage-free split
 	$(SOILCLF) audit
@@ -25,6 +28,17 @@ export:           ## TFLite fp32/fp16/int8 + size, accuracy, latency benchmark
 	$(SOILCLF) export
 
 all: baseline train evaluate export
+
+train-torch: audit  ## PyTorch port of the same model and recipe
+	$(SOILCLF) train-torch
+
+evaluate-torch:   ## val/test metrics for the PyTorch model
+	$(SOILCLF) evaluate-torch
+
+bench-torch:      ## GPU throughput / memory: fp32 vs AMP, contiguous vs channels_last
+	$(SOILCLF) bench-torch
+
+torch-all: train-torch evaluate-torch bench-torch
 
 test:
 	pytest -q

@@ -1,4 +1,8 @@
-"""Command-line interface: soilclf {audit,baseline,train,evaluate,export,predict}."""
+"""Command-line interface for the soilclf pipeline.
+
+Commands: audit, baseline, train, evaluate, export (Keras); train-torch, evaluate-torch,
+bench-torch (PyTorch); predict (.keras, .tflite or .pt model).
+"""
 from __future__ import annotations
 
 import argparse
@@ -68,6 +72,27 @@ def cmd_export(cfg: dict, args) -> None:
     export.run(get_manifest(cfg), cfg)
 
 
+def cmd_train_torch(cfg: dict, args) -> None:
+    from . import torch_cnn
+
+    path = torch_cnn.train(get_manifest(cfg), cfg, pretrained=not args.no_pretrained,
+                           amp=True if args.amp else None, device=args.device)
+    print(f"Saved model to {path}")
+
+
+def cmd_evaluate_torch(cfg: dict, args) -> None:
+    from . import torch_cnn
+
+    torch_cnn.evaluate(get_manifest(cfg), cfg, args.model, amp=args.amp, device=args.device)
+
+
+def cmd_bench_torch(cfg: dict, args) -> None:
+    from . import torch_bench
+
+    path = manifest_path(cfg)
+    torch_bench.run(cfg, pd.read_csv(path) if path.exists() else None, device=args.device)
+
+
 def cmd_predict(cfg: dict, args) -> None:
     import numpy as np
 
@@ -80,6 +105,11 @@ def cmd_predict(cfg: dict, args) -> None:
 
         runner = TFLiteRunner(model_path, size)
         predict = lambda img: runner(img.astype(np.float32))  # noqa: E731
+    elif model_path.suffix == ".pt":
+        from .torch_cnn import load_model as load_torch, predict_proba as predict_torch
+
+        tmodel = load_torch(model_path)
+        predict = lambda img: predict_torch(tmodel, img[None])[0]  # noqa: E731
     else:
         from .cnn import load_model, predict_proba
 
@@ -124,14 +154,25 @@ def main(argv: list[str] | None = None) -> None:
     e = sub.add_parser("evaluate", help="Evaluate the CNN on val and test splits")
     e.add_argument("--model", default=None)
     sub.add_parser("export", help="Export TFLite variants and benchmark size, accuracy, latency")
+    tt = sub.add_parser("train-torch", help="Train the PyTorch port of the MobileNetV2 model")
+    tt.add_argument("--no-pretrained", action="store_true", help="Random init (for smoke tests, no download)")
+    tt.add_argument("--amp", action="store_true", help="Mixed-precision training (CUDA only)")
+    tt.add_argument("--device", default=None, help="cuda, cpu, or auto (default: config torch.device)")
+    et = sub.add_parser("evaluate-torch", help="Evaluate the PyTorch model on val and test splits")
+    et.add_argument("--model", default=None)
+    et.add_argument("--amp", action="store_true", help="Mixed-precision inference (CUDA only)")
+    et.add_argument("--device", default=None)
+    bt = sub.add_parser("bench-torch", help="Benchmark GPU throughput/memory: fp32 vs AMP, contiguous vs channels_last")
+    bt.add_argument("--device", default=None)
     pr = sub.add_parser("predict", help="Predict soil type for one or more images")
     pr.add_argument("images", nargs="+")
-    pr.add_argument("--model", default=None, help=".keras or .tflite path")
+    pr.add_argument("--model", default=None, help=".keras, .tflite, or .pt path")
 
     args = p.parse_args(argv)
     cfg = load_config(args.config, parse_set(args.set))
     handlers = {"audit": cmd_audit, "baseline": cmd_baseline, "train": cmd_train,
-                "evaluate": cmd_evaluate, "export": cmd_export, "predict": cmd_predict}
+                "evaluate": cmd_evaluate, "export": cmd_export, "train-torch": cmd_train_torch,
+                "evaluate-torch": cmd_evaluate_torch, "bench-torch": cmd_bench_torch, "predict": cmd_predict}
     handlers[args.command](cfg, args)
 
 

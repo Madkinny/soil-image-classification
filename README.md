@@ -11,7 +11,8 @@ The project covers the full ML engineering loop on a small, messy, real-world da
 3. **CNN.** MobileNetV2 transfer learning: frozen-backbone head training, then partial fine-tuning, with augmentation and class weighting.
 4. **Evaluation.** Accuracy, balanced accuracy, macro-F1, per-class metrics, confusion matrices, and bootstrap 95% confidence intervals, because a 28-image test set is noisy.
 5. **Compression and benchmarking.** TFLite fp32 / fp16 / dynamic-range int8 export, each re-scored on the test set with model size and p50/p95 CPU latency.
-6. **Serving.** A CLI (`soilclf predict`) and a Streamlit app, both using the same image loader as training, so there is no train/serve skew.
+6. **PyTorch port and GPU benchmark.** The same model and two-phase recipe in PyTorch, with optional mixed precision, plus a throughput and memory benchmark (fp32 vs AMP, contiguous vs channels_last, batch sizes 1–256).
+7. **Serving.** A CLI (`soilclf predict`) and a Streamlit app, both using the same image loader as training, so there is no train/serve skew.
 
 Every step is a command-line call driven by one config file (`configs/default.yaml`) and a fixed seed. Tests and CI cover the pipeline.
 
@@ -103,6 +104,26 @@ Same 27 test images, single-image CPU inference with 1 thread on Colab:
 - **int8 dynamic-range is the smallest (8.6× smaller) but 2.4× slower** on this CPU. Its weights are stored as int8, but activations stay in float, so the hybrid kernels pay a conversion cost. Full-integer quantization with a calibration set would be the next step if size matters more than latency.
 - The Keras latency includes per-call Python and eager-execution overhead, so it is not a like-for-like kernel comparison. It shows what a naive serving loop costs.
 
+## PyTorch port and GPU benchmark
+
+`src/soilclf/torch_cnn.py` re-implements the CNN in PyTorch on the **same frozen split** and with the same recipe: frozen-backbone head training, then fine-tuning the last 4 feature blocks with every BatchNorm layer kept frozen (the fix from the Keras version, with a unit test that checks the running statistics do not move). The class-weighted loss follows Keras `class_weight` semantics, and early stopping restores the best validation-loss weights in each phase. Preprocessing is inside the model, as in the Keras version.
+
+`src/soilclf/torch_bench.py` measures inference and full training-step throughput, p50/p95 latency (CUDA events, after warm-up) and peak GPU memory for fp32 vs mixed precision (fp16 autocast) and contiguous vs channels_last memory format. It also checks that mixed precision does not change the answers: maximum probability difference and argmax agreement against fp32, and test-set accuracy under each setting.
+
+```bash
+make install-torch
+soilclf train-torch [--amp]       # artifacts/torch_cnn/model.pt, reports/torch_cnn/training.json
+soilclf evaluate-torch [--amp]    # reports/torch_cnn/metrics.json (metrics_amp.json with --amp)
+soilclf bench-torch               # reports/torch_bench/{results.csv,results.json,report.md,throughput_memory.png}
+soilclf predict photo.jpg --model artifacts/torch_cnn/model.pt
+```
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Madkinny/soil-image-classification/blob/main/notebooks/colab_torch_benchmark.ipynb) runs training (fp32 and AMP), evaluation, and the benchmark on a T4 GPU.
+
+**Results: not yet run.** This section will be filled in from the committed files in `reports/torch_cnn/` and `reports/torch_bench/` after the Colab run.
+
+Known differences from the Keras model that can change accuracy: torchvision ImageNet weights instead of Keras weights, ImageNet mean/std normalization instead of scaling to [-1, 1], and rotation/zoom augmentation that fills borders with black instead of reflecting.
+
 ## Project layout
 
 ```
@@ -115,9 +136,12 @@ src/soilclf/
   cnn.py                    MobileNetV2 model, tf.data pipeline, two-phase training, evaluation
   export.py                 TFLite conversion and latency benchmark
   metrics.py                metrics, bootstrap CIs, confusion-matrix plots
+  torch_cnn.py              PyTorch port: same model, split, and two-phase recipe; optional AMP
+  torch_bench.py            GPU throughput / latency / memory benchmark, fp32 vs AMP agreement check
   cli.py                    `soilclf` command
 app/streamlit_app.py        demo app (serves the fp16 TFLite model)
 notebooks/colab_train.ipynb run everything on Colab
+notebooks/colab_torch_benchmark.ipynb  PyTorch training + GPU benchmark on Colab
 reports/                    committed outputs: audit, manifest, metrics, figures
 tests/                      pytest suite on a synthetic dataset with planted duplicates
 ```
@@ -144,7 +168,7 @@ make install    # core + pytest, no TensorFlow
 make test
 ```
 
-CI runs the test suite twice: without TensorFlow (data, features, metrics, baseline, frozen-split validation) and with TensorFlow (BatchNorm freezing, plus an end-to-end train → evaluate → export → predict smoke test on synthetic images).
+CI runs the test suite three times: without TensorFlow (data, features, metrics, baseline, frozen-split validation), with TensorFlow (BatchNorm freezing, plus an end-to-end train → evaluate → export → predict smoke test on synthetic images), and with CPU-only PyTorch (BatchNorm freezing and running statistics, plus an end-to-end train-torch → evaluate-torch → bench-torch → predict smoke test).
 
 Built with the help of an AI coding agent (Claude Code). The data audit thresholds and every reported number come from running the code in this repository.
 
