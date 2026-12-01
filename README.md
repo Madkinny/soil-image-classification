@@ -120,7 +120,41 @@ soilclf predict photo.jpg --model artifacts/torch_cnn/model.pt
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Madkinny/soil-image-classification/blob/main/notebooks/colab_torch_benchmark.ipynb) runs training (fp32 and AMP), evaluation, and the benchmark on a T4 GPU.
 
-**Results: not yet run.** This section will be filled in from the committed files in `reports/torch_cnn/` and `reports/torch_bench/` after the Colab run.
+### Results (Colab T4, PyTorch 2.14.1, CUDA 13.0, seed 42)
+
+**Accuracy.** Same frozen split, held-out test set (n = 27):
+
+| Model | Accuracy (95% CI) | Macro-F1 (95% CI) | Recall: Alluvial / Black / Clay |
+|---|---|---|---|
+| Keras MobileNetV2 (before the BatchNorm fix, see above) | 0.852 (0.704–0.963) | 0.822 (0.634–0.962) | 4/7 · 12/12 · 7/8 |
+| **PyTorch MobileNetV2, fp32 training** | **0.889 (0.741–1.000)** | **0.877 (0.707–1.000)** | 6/7 · 11/12 · 7/8 |
+| PyTorch MobileNetV2, AMP training | 0.889 (0.741–1.000) | 0.877 (0.707–1.000) | 6/7 · 11/12 · 7/8 |
+
+- The PyTorch model gets 24 of 27 test images right, one more than Keras: 2 more Alluvial images are correct and 1 fewer Black Soil image. **The confidence intervals overlap heavily**, so this is not evidence that one framework is better. The two runs also differ in weights, normalization, and augmentation.
+- Validation accuracy was 0.857 (n = 28). 2 of 27 test images fell below the 60% confidence threshold.
+- **Fine-tuning no longer collapses.** With BatchNorm frozen, train accuracy went from 0.93 to 0.87 in the first fine-tuning epoch and recovered to 0.95. The Keras run before the fix fell from 0.91 to 0.54. Early stopping ended fine-tuning after 7 epochs.
+- Training (20 head + 7 fine-tune epochs) took 23.0 s in fp32 and 23.6 s with AMP. Peak GPU memory was 279 MB and 198 MB (−29%). On 138 small images the run is bound by data loading, not GPU compute, so AMP does not speed it up here.
+
+![PyTorch training curves](reports/torch_cnn/training_curves.png)
+
+**Mixed precision does not change the answers.** On the test set, fp32 and AMP fp16 inference give the same accuracy (0.889) and the same top-1 prediction for 27 of 27 images, with a maximum probability difference of 0.0019. AMP training reproduced the fp32-trained test metrics exactly.
+
+**Throughput and memory** (synthetic 224×224 inputs, random weights, 10 warm-up + 50 timed iterations, CUDA events). Full table: [`reports/torch_bench/report.md`](reports/torch_bench/report.md).
+
+| Batch 128 | Inference img/s | Training-step img/s | Training peak memory |
+|---|---|---|---|
+| fp32, contiguous (baseline) | 1,194 | 268 | 10.9 GB |
+| fp32, channels_last | 1,152 (0.97×) | 162 (0.61×) | 11.0 GB |
+| AMP fp16, contiguous | 2,136 (1.79×) | 467 (1.74×) | 5.0 GB |
+| **AMP fp16, channels_last** | 2,114 (1.77×) | **669 (2.50×)** | **5.0 GB (2.2× less)** |
+
+![Throughput and memory](reports/torch_bench/throughput_memory.png)
+
+- **AMP roughly doubles throughput** once the GPU is busy: 1.8× for inference from batch 32 up, and 1.7–1.9× for training. The T4's tensor cores only run fp16 math.
+- **channels_last only helps together with AMP.** For training it adds about 30% on top of AMP (2.30–2.50× vs 1.74–1.91× at batch 32–128). In fp32 it is slower (0.61–0.83× for training at batch 8 and up), so it should not be turned on by default.
+- **AMP halves training memory**, so batch 256 fits in 9.9 GB, while fp32 training at batch 256 ran out of the T4's 14.6 GB.
+- **At batch size 1, fp32 contiguous is fastest** (185 img/s, 5.4 ms). Small batches are bound by kernel-launch overhead, and AMP adds cast operations. Single-image serving does not need AMP.
+- On CPU (1 thread, fp32 eager PyTorch), single-image latency is 30.9 ms p50. The TFLite fp16 model above takes 8.5 ms, so TFLite remains the right choice for CPU serving.
 
 Known differences from the Keras model that can change accuracy: torchvision ImageNet weights instead of Keras weights, ImageNet mean/std normalization instead of scaling to [-1, 1], and rotation/zoom augmentation that fills borders with black instead of reflecting.
 
